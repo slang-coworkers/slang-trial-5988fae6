@@ -11471,6 +11471,15 @@ bool SemanticsVisitor::checkInterfaceConformance(
         return as<GenericTypeConstraintDecl>(decl);
     };
 
+    // An `EmptyDecl` declares nothing, so it is never a requirement, whichever parser path made it
+    // (a stray `;`, a skipped block, `__generic<T> ;` wrapping one in a `GenericDecl`, ...).
+    auto isEmptyMemberDecl = [](Decl* decl) -> bool
+    {
+        while (auto genericDecl = as<GenericDecl>(decl))
+            decl = genericDecl->inner;
+        return as<EmptyDecl>(decl) != nullptr;
+    };
+
     auto doesTypeNameAssociatedTypeRequirement = [](Type* type) -> bool
     {
         if (auto declRefType = as<DeclRefType>(type))
@@ -11664,6 +11673,8 @@ bool SemanticsVisitor::checkInterfaceConformance(
         if (as<InheritanceDecl>(requiredMemberDecl.getDecl()))
             continue;
         if (as<InterfaceDefaultImplDecl>(requiredMemberDecl.getDecl()))
+            continue;
+        if (isEmptyMemberDecl(requiredMemberDecl.getDecl()))
             continue;
         ensureDecl(requiredMemberDecl, DeclCheckState::ReadyForReference);
         auto requiredMemberDeclRef = m_astBuilder->getLookupDeclRef(
